@@ -11,6 +11,20 @@ class ActiveRelationResourceTest < ActiveSupport::TestCase
   def setup
   end
 
+  def test_validation_errors_use_the_delegated_attribute_name
+    post = Post.new
+    post.errors.add(:title, 'is too long')
+    resource = ArPostResource.new(post, nil)
+    def resource.validation_error_metadata
+      { title: { 'is too long' => { maximum: 35 } } }
+    end
+
+    error = JSONAPI::Exceptions::ValidationErrors.new(resource).errors.first
+    assert_equal '/data/attributes/headline', error.source[:pointer]
+    assert_equal 'headline - is too long', error.detail
+    assert_equal({ maximum: 35 }, error.meta)
+  end
+
   def test_find_fragments_no_attributes
     filters = {}
     posts_identities = ArPostResource.find_fragments(filters)
