@@ -15,6 +15,14 @@ backed by ActiveRecord models or by custom objects.
 
 Full documentation can be found at [http://jsonapi-resources.com](http://jsonapi-resources.com), including the [v0.10 alpha Guide](http://jsonapi-resources.com/v0.10/guide/) specific to this version. 
 
+### Serializer examples and gem versions
+
+Check the installed version with `bundle info jsonapi-resources` when using a
+guide example for manual serialization. The 0.10.7 gem does not provide
+`JSONAPI::ResourceSerializer#serialize_to_hash`. The
+[0.11.0.beta2 implementation](https://github.com/JSONAPI-Resources/jsonapi-resources/blob/v0.11.0.beta2/lib/jsonapi/resource_serializer.rb)
+provides that method and builds the resource set for the requested includes.
+
 ## Demo App
 
 We have a simple demo app, called [Peeps](https://github.com/cerebris/peeps), available to show how JR is used.
