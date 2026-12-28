@@ -496,12 +496,21 @@ module JSONAPI
 
       private
 
+      def resource_field(key)
+        return key if key.to_sym == :base || resource_relationships.include?(key.to_sym) || resource_class._has_attribute?(key)
+
+        resource_class._attributes.each_key.find do |attribute|
+          resource_class._attribute_delegated_name(attribute).to_s == key.to_s
+        end || key
+      end
+
       def json_api_error(attr_key, message)
+        field = resource_field(attr_key)
         create_error_object(code: JSONAPI::VALIDATION_ERROR,
                             status: :unprocessable_entity,
                             title: message,
-                            detail: detail(attr_key, message),
-                            source: { pointer: pointer(attr_key) },
+                            detail: detail(field, message),
+                            source: { pointer: pointer(field) },
                             meta: metadata_for(attr_key, message))
       end
 
