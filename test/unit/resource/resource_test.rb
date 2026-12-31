@@ -254,7 +254,7 @@ class ResourceTest < ActiveSupport::TestCase
   end
 
   def test_filter_on_aliased_to_many_relationship_id
-    directives = JSONAPI::IncludeDirectives.new(BookResource, ['book_comments'])
+    directives = JSONAPI::IncludeDirectives.new(Api::V2::BookResource, ['book_comments'])
 
     # Comment 2 is approved
     books = Api::V2::BookResource.find({ aliased_comments: 2}, { include_directives: directives })
