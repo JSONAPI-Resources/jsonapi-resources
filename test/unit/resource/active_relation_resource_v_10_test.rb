@@ -70,6 +70,29 @@ class ActiveRelationResourceV10Test < ActiveSupport::TestCase
     assert_equal 1, V10::PostResource.count_related(post, 'author')
   end
 
+  def test_selected_attributes_on_primary_and_related_fragments
+    [true, false].each do |cache|
+      posts = V10::PostResource.find_fragments({}, attributes: [:headline, :author_id], cache: cache)
+      post = posts.fetch(JSONAPI::ResourceIdentity.new(V10::PostResource, 1))
+      assert_equal({ headline: 'New post', author_id: 1001 }, post.attributes)
+
+      authors = V10::PostResource.find_included_fragments([post], :author, attributes: [:name, :email], cache: cache)
+      assert_equal({ name: 'Joe Author', email: 'joe@xyz.fake' }, authors.values.first.attributes)
+    end
+  end
+
+  def test_selected_attributes_on_polymorphic_fragments
+    pictures = [1, 2].map { |id| V10::PictureResource.new(Picture.find(id), {}).fragment }
+    images = V10::PictureResource.find_included_fragments(pictures, :imageable, attributes: [:name], cache: true)
+    product = images.fetch(JSONAPI::ResourceIdentity.new(V10::ProductResource, 1))
+    document = images.fetch(JSONAPI::ResourceIdentity.new(V10::DocumentResource, 1))
+
+    assert_equal 'Enterprise Gizmo', product.attributes[:name]
+    assert_equal 'Company Brochure', document.attributes[:name]
+    assert product.cache
+    assert document.cache
+  end
+
   def test_find_fragments_no_attributes
     filters = {}
     posts_identities = V10::PostResource.find_fragments(filters)

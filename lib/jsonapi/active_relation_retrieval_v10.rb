@@ -156,6 +156,8 @@ module JSONAPI
           end
         end
 
+        columns = append_attribute_columns(pluck_fields, resource_klass, resource_table_alias, options[:attributes])
+
         sort_fields = options.dig(:_relation_helper_options, :sort_fields)
         sort_fields.try(:each) do |field|
           pluck_fields << Arel.sql(field)
@@ -166,6 +168,7 @@ module JSONAPI
           rid = JSONAPI::ResourceIdentity.new(resource_klass, pluck_fields.length == 1 ? row : row[0])
 
           fragments[rid] ||= JSONAPI::ResourceFragment.new(rid)
+          read_attributes(fragments[rid], row, columns) if columns
           attributes_offset = 1
 
           if cache_field
@@ -422,6 +425,8 @@ module JSONAPI
           end
         end
 
+        columns = append_attribute_columns(pluck_fields, resource_klass, resource_table_alias, options[:attributes])
+
         sort_fields = options.dig(:_relation_helper_options, :sort_fields)
         sort_fields.try(:each) do |field|
           pluck_fields << Arel.sql(field)
@@ -433,6 +438,7 @@ module JSONAPI
           rid = JSONAPI::ResourceIdentity.new(resource_klass, row[1])
 
           fragments[rid] ||= JSONAPI::ResourceFragment.new(rid)
+          read_attributes(fragments[rid], row, columns) if columns
 
           attributes_offset = 2
 
@@ -513,39 +519,20 @@ module JSONAPI
             Arel.sql("#{related_type} AS #{alias_table_field(_table_name, relationship.polymorphic_type)}")
         ]
 
-        # Get the additional fields from each relation. There's a limitation that the fields must exist in each relation
-
         relation_positions = {}
-        relation_index = pluck_fields.length
-
-        # Add resource specific fields
-        if resource_types.nil? || resource_types.length == 0
-          # :nocov:
-          warn "No resource types found for polymorphic relationship."
-          # :nocov:
-        else
-          resource_types.try(:each) do |type|
-            related_klass = resource_klass_for(type.to_s)
-
-            cache_field = related_klass.attribute_to_model_field(:_cache_field) if options[:cache]
-
-            table_alias = join_manager.source_join_details(type)[:alias]
-
-            cache_offset = relation_index
-            if cache_field
-              pluck_fields << sql_field_with_alias(table_alias, cache_field[:name])
-              relation_index+= 1
-            end
-
-            relation_positions[type] = {relation_klass: related_klass,
-                                        cache_field: cache_field,
-                                        cache_offset: cache_offset}
-          end
+        resource_types.each do |type|
+          related_klass = resource_klass_for(type.to_s)
+          table_alias = join_manager.source_join_details(type)[:alias]
+          cache_field = related_klass.attribute_to_model_field(:_cache_field) if options[:cache]
+          cache_offset = pluck_fields.length
+          pluck_fields << sql_field_with_alias(table_alias, cache_field[:name]) if cache_field
+          columns = append_attribute_columns(pluck_fields, related_klass, table_alias, options[:attributes])
+          relation_positions[related_klass] = {cache_field: cache_field, cache_offset: cache_offset, columns: columns}
         end
 
         # Add to_one linkage fields
         linkage_fields = []
-        linkage_offset = relation_index
+        linkage_offset = pluck_fields.length
 
         linkage_relationship_paths.each do |linkage_relationship_path|
           path = JSONAPI::Path.new(resource_klass: self,
@@ -592,11 +579,11 @@ module JSONAPI
               related_fragments[rid].add_related_identity(inverse_relationship.name, source_rid) if inverse_relationship.present?
             end
 
-            relation_position = relation_positions[row[2].underscore.pluralize]
-            model_fields = relation_position[:model_fields]
+            relation_position = relation_positions.fetch(related_klass)
+            columns = relation_position[:columns]
+            read_attributes(related_fragments[rid], row, columns) if columns
             cache_field = relation_position[:cache_field]
             cache_offset = relation_position[:cache_offset]
-            field_offset = relation_position[:field_offset]
 
             if cache_field
               related_fragments[rid].cache = cast_to_attribute_type(row[cache_offset], cache_field[:type])
@@ -721,6 +708,21 @@ module JSONAPI
 
       def sort_records(records, order_options, options)
         apply_sort(records, order_options, options)
+      end
+
+      def append_attribute_columns(fields, klass, table, attributes)
+        attributes&.map do |attribute|
+          field = klass.attribute_to_model_field(attribute)
+          index = fields.length
+          fields << sql_field_with_alias(table, field[:name])
+          [attribute, field[:type], index]
+        end
+      end
+
+      def read_attributes(fragment, row, columns)
+        columns.each do |name, type, index|
+          fragment.add_attribute(name, cast_to_attribute_type(row[index], type))
+        end
       end
 
       def sql_field_with_alias(table, field, quoted = true)
