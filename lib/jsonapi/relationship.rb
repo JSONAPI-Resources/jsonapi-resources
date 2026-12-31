@@ -196,7 +196,7 @@ module JSONAPI
         #   @inverse_relationship = options.fetch(:inverse_relationship, parent_resource._type)
         # end
 
-        if options.fetch(:create_implicit_polymorphic_type_relationships, true) == true && polymorphic_belongs_to?
+        if parent_resource && polymorphic_belongs_to? && options.fetch(:create_implicit_polymorphic_type_relationships, true)
           # Setup the implicit relationships for the polymorphic types and exclude linkage data
           setup_implicit_relationships_for_polymorphic_types
         end
