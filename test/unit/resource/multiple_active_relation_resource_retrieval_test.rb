@@ -4,7 +4,27 @@ module VX
 end
 
 class MultipleActiveRelationResourceTest < ActiveSupport::TestCase
-  def setup
+  module OneWay
+    class PostResource < JSONAPI::Resource
+      has_many :comments
+    end
+
+    class CommentResource < JSONAPI::Resource
+      def self.records(options = {})
+        super.where(author_id: options.fetch(:context).fetch(:author_id))
+      end
+    end
+  end
+
+  def test_related_records_respect_the_scope_without_an_inverse
+    source = OneWay::PostResource.new(Post.find(1), {})
+    relationship = OneWay::PostResource._relationship(:comments)
+    options = { context: { author_id: 1002 } }
+
+    assert_equal [2], source.find_related_ids(relationship, options)
+    assert_equal 1, OneWay::PostResource.count_related(source, relationship, options)
+    included = OneWay::PostResource.find_included_fragments([source.fragment], relationship, options)
+    assert_equal [2], included.keys.map(&:id)
   end
 
   def teardown
@@ -21,12 +41,12 @@ class MultipleActiveRelationResourceTest < ActiveSupport::TestCase
   end
 
   def test_correct_resource_retrieval_strategy
-    expected = 'JSONAPI::ActiveRelationRetrieval'
+    expected = 'JSONAPI::ActiveRelationRetrievalV10'
     default = JSONAPI.configuration.default_resource_retrieval_strategy
     assert_equal expected, default
     assert_nil JSONAPI::Resource._resource_retrieval_strategy_loaded
 
-    expected = 'JSONAPI::ActiveRelationRetrieval'
+    expected = 'JSONAPI::ActiveRelationRetrievalV10'
     assert_silent do
       ::VX.module_eval <<~MODULE
         class BaseResource < JSONAPI::Resource
@@ -36,8 +56,8 @@ class MultipleActiveRelationResourceTest < ActiveSupport::TestCase
     end
     assert_equal expected, VX::BaseResource._resource_retrieval_strategy_loaded
 
-    strategy = 'JSONAPI::ActiveRelationRetrieval'
-    expected = 'JSONAPI::ActiveRelationRetrieval'
+    strategy = 'JSONAPI::ActiveRelationRetrievalV10'
+    expected = 'JSONAPI::ActiveRelationRetrievalV10'
     assert_output nil, "Resource retrieval strategy #{expected} already loaded for VX::DuplicateSubBaseResource\n" do
       ::VX.module_eval <<~MODULE
         class DuplicateSubBaseResource < JSONAPI::Resource
@@ -48,7 +68,7 @@ class MultipleActiveRelationResourceTest < ActiveSupport::TestCase
     end
     assert_equal expected, VX::DuplicateSubBaseResource._resource_retrieval_strategy_loaded
 
-    strategy = 'JSONAPI::ActiveRelationRetrievalV10'
+    strategy = 'JSONAPI::ActiveRelationRetrieval'
     expected = "Resource retrieval strategy #{default} already loaded for VX::InvalidSubBaseResource. Cannot load #{strategy}"
     ex = assert_raises ArgumentError do
       ::VX.module_eval <<~MODULE

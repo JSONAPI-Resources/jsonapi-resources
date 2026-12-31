@@ -175,10 +175,10 @@ module JSONAPI
 
       # Global configuration for resource retrieval strategy used by the Resource class.
       # Selecting a default_resource_retrieval_strategy will affect all resources that derive from
-      # Resource. The default value is 'JSONAPI::ActiveRelationRetrieval'.
+      # Resource. Use forward joins by default so one-way relationships still work.
       #
       # To use multiple retrieval strategies in an app set this to :none and set a custom retrieval strategy
-      # per resource (or base resource) using the class method `load_resource_retrieval_strategy`.
+      # per resource (or base resource) using the class method `resource_retrieval_strategy`.
       #
       # Available strategies:
       # 'JSONAPI::ActiveRelationRetrieval'
@@ -186,7 +186,7 @@ module JSONAPI
       # 'JSONAPI::ActiveRelationRetrievalV10'
       # :none
       # :self
-      self.default_resource_retrieval_strategy = 'JSONAPI::ActiveRelationRetrieval'
+      self.default_resource_retrieval_strategy = 'JSONAPI::ActiveRelationRetrievalV10'
 
       # For 'JSONAPI::ActiveRelationRetrievalV10': use a related resource's `records` when performing joins.
       # This setting allows included resources to account for permission scopes. It can be overridden explicitly per
