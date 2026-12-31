@@ -4,10 +4,6 @@ module JSONAPI
   module ActiveRelationRetrievalV09
     include ::JSONAPI::RelationRetrieval
 
-    def find_related_ids(relationship, options = {})
-      self.class.find_related_fragments(self.fragment, relationship, options).keys.collect { |rid| rid.id }
-    end
-
     # Override this on a resource to customize how the associated records
     # are fetched for a model. Particularly helpful for authorization.
     def records_for(relation_name)
