@@ -33,6 +33,11 @@ module V11
     has_one :author
 
     has_one :imageable, polymorphic: true
+    has_one :file_properties, polymorphic: true, foreign_key_on: :related, inverse_relationship: :fileable
+  end
+
+  class FilePropertiesResource < V11::BaseResource
+    has_one :fileable, polymorphic: true, polymorphic_types: [:pictures, :documents]
   end
 
   class ImageableResource < V11::BaseResource
@@ -172,6 +177,20 @@ class ActiveRelationResourceV11Test < ActiveSupport::TestCase
     assert_equal 1, related_fragments.values[0].related_from.length
     assert_equal 2, related_fragments[JSONAPI::ResourceIdentity.new(V11::TagResource, 502)].related_from.length
     assert related_fragments.values[0].cache.is_a?(ActiveSupport::TimeWithZone)
+  end
+
+  def test_polymorphic_inverse_uses_both_the_type_and_id
+    picture = V11::PictureResource.new(Picture.find(2), {})
+    relationship = V11::PictureResource._relationship(:file_properties)
+
+    # Document 2 also has file properties.
+    assert_equal [20002], picture.find_related_ids(relationship)
+    assert_equal 1, V11::PictureResource.count_related(picture, relationship)
+    [true, false].each do |cache|
+      fragments = V11::PictureResource.find_included_fragments([picture.fragment], relationship, cache: cache)
+      assert_equal [20002], fragments.keys.map(&:id)
+      assert_includes fragments.values.first.related_from, picture.identity
+    end
   end
 
   def test_find_related_polymorphic_fragments
