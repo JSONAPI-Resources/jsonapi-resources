@@ -496,7 +496,10 @@ module JSONAPI
         filters = options.fetch(:filters, {})
         if inverse_relationship.polymorphic_belongs_to?
           scope = records_for_polymorphic_inverse(inverse_relationship, source_relationship.parent_resource, source_resource.id, options)
-          return count_records(apply_request_settings_to_records(records: scope, filters: filters, options: options))
+          join_manager = ActiveRelation::JoinManager.new(resource_klass: self, filters: filters)
+          records = apply_request_settings_to_records(records: scope, join_manager: join_manager,
+                                                      filters: filters, options: options)
+          return count_records(records)
         end
 
         related_klass = inverse_relationship.resource_klass

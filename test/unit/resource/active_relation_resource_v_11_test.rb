@@ -37,6 +37,8 @@ module V11
   end
 
   class FilePropertiesResource < V11::BaseResource
+    has_one :tag
+    filter 'tag.name'
     has_one :fileable, polymorphic: true, polymorphic_types: [:pictures, :documents]
   end
 
@@ -204,6 +206,18 @@ class ActiveRelationResourceV11Test < ActiveSupport::TestCase
       fragments = V11::PictureResource.find_included_fragments([picture.fragment], relationship, cache: cache)
       assert_equal [20002], fragments.keys.map(&:id)
       assert_includes fragments.values.first.related_from, picture.identity
+    end
+  end
+
+  def test_polymorphic_inverse_counts_use_the_same_relationship_filters_as_ids
+    picture = V11::PictureResource.new(Picture.find(2), {})
+    relationship = picture.class._relationship(:file_properties)
+    FileProperties.find(20002).update!(tag_id: 501)
+
+    { 'short' => [20002], 'happy' => [] }.each do |tag, expected|
+      filters = { :'tag.name' => [tag] }
+      assert_equal expected, picture.find_related_ids(relationship, filters: filters)
+      assert_equal expected.size, picture.class.count_related(picture, relationship, filters: filters)
     end
   end
 
