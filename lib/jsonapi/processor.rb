@@ -201,8 +201,7 @@ module JSONAPI
         (paginator && paginator.class.requires_record_count) ||
         (JSONAPI.configuration.top_level_meta_include_page_count))
 
-        relationship = source_resource.class._relationship(relationship_type)
-
+        relationship = RelationRetrieval.relationship_argument(source_resource.class, relationship_type)
         opts[:record_count] = source_resource.class.count_related(
           source_resource,
           relationship,
@@ -391,9 +390,7 @@ module JSONAPI
       options = options.except(:include_directives)
       options[:cache] = resource_klass.caching?
 
-      parent_resource_fragment = parent_resource.fragment(primary: true)
-
-      fragments = resource_klass.find_related_fragments(parent_resource_fragment, relationship, options)
+      fragments = RelationRetrieval.relationship_fragments(resource_klass, parent_resource, relationship, options)
       PrimaryResourceTree.new(fragments: fragments, include_related: include_related, options: options)
     end
 
@@ -403,7 +400,7 @@ module JSONAPI
       options = options.except(:include_directives)
       options[:cache] = relationship.resource_klass.caching?
 
-      fragments = resource.class.find_related_fragments(resource.fragment, relationship, options)
+      fragments = RelationRetrieval.related_fragments(resource, relationship_name, options)
 
       PrimaryResourceTree.new(fragments: fragments, include_related: include_related, options: options)
     end

@@ -16,12 +16,12 @@ class MultipleActiveRelationResourceTest < ActiveSupport::TestCase
     end
   end
 
-  def test_related_id_lookup_passes_the_same_fragment_as_the_processor
+  def test_related_id_lookup_uses_the_same_arguments_as_the_processor
     source = OneWay::PostResource.new(Post.find(1), {})
     relationship = OneWay::PostResource._relationship(:comments)
-    lookup = lambda do |fragment, relation, options|
-      assert_same source.fragment, fragment
-      assert_same relationship, relation
+    lookup = lambda do |sources, name, options|
+      assert_equal [source], sources
+      assert_equal 'comments', name
       assert_equal 1002, options.dig(:context, :author_id)
       { JSONAPI::ResourceIdentity.new(OneWay::CommentResource, 2) => nil }
     end
