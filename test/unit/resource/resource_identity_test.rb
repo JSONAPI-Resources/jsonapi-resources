@@ -21,6 +21,15 @@ class ResourceIdentity < ActiveSupport::TestCase
     refute_equal(rid, rid2)
   end
 
+  def test_hash_collisions_do_not_combine_distinct_resources
+    post = JSONAPI::ResourceIdentity.new(PostResource, 12)
+    comment = JSONAPI::ResourceIdentity.new(CommentResource, 12)
+    comment.stub(:hash, post.hash) do
+      refute_equal post, comment
+      assert_equal 2, Set[post, comment].size
+    end
+  end
+
   def test_sorting_by_resource_class_name
     rid = JSONAPI::ResourceIdentity.new(CommentResource, 13)
     rid2 = JSONAPI::ResourceIdentity.new(PostResource, 13)
