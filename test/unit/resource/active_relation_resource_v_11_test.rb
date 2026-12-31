@@ -214,6 +214,48 @@ class ActiveRelationResourceV11Test < ActiveSupport::TestCase
     end
   end
 
+  def test_polymorphic_inverse_ignores_a_different_parent_type_when_the_id_matches
+    # Product 1 has file properties, but Picture 1 does not.
+    picture = V11::PictureResource.new(Picture.find(1), {})
+    relationship = picture.class._relationship(:file_properties)
+
+    assert_empty picture.find_related_ids(relationship)
+    assert_equal 0, picture.class.count_related(picture, relationship)
+    assert_empty picture.class.find_included_fragments([picture.fragment], relationship, {})
+  end
+
+  def test_polymorphic_inverse_links_each_file_to_its_own_parent
+    klass = V11::PictureResource
+    pictures = [2, 3].map { |id| klass.new(Picture.find(id), {}) }
+    relationship = klass._relationship(:file_properties)
+
+    [true, false].each do |cache|
+      fragments = klass.find_included_fragments(pictures.map(&:fragment), relationship, cache: cache)
+      assert_equal [20002, 20003], fragments.keys.map(&:id).sort
+      pictures.zip([20002, 20003]).each do |picture, id|
+        fragment = fragments.fetch(JSONAPI::ResourceIdentity.new(V11::FilePropertiesResource, id))
+        assert_equal [picture.identity], fragment.related_from.to_a
+        assert_equal [picture.identity], fragment.related.fetch(:fileable).to_a
+      end
+    end
+  end
+
+  def test_polymorphic_inverse_only_adds_optional_linkage_when_requested
+    picture = V11::PictureResource.new(Picture.find(2), {})
+    relationship = picture.class._relationship(:file_properties)
+
+    [true, false].each do |include_linkage|
+      with_jsonapi_config(always_include_to_one_linkage_data: include_linkage) do
+        [true, false].each do |cache|
+          fragments = picture.class.find_related_fragments(picture.fragment, relationship, cache: cache)
+          fragment = fragments.values.fetch(0)
+          assert_equal [picture.identity], fragment.related_from.to_a
+          assert_equal include_linkage ? [picture.identity] : [], fragment.related[:fileable].to_a
+        end
+      end
+    end
+  end
+
   def test_polymorphic_inverse_respects_the_relationship_scope_without_a_custom_join
     picture = V11::PictureResource.new(Picture.find(2), {})
     relationship = picture.class._relationship(:file_properties)
