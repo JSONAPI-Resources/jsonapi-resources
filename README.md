@@ -11,6 +11,9 @@ of your resources, including their attributes and relationships, to make your se
 JR is designed to work with Rails 5.1+, and provides custom routes, controllers, and serializers. JR's resources may be
 backed by ActiveRecord models or by custom objects.
 
+For Rails 8.1, use Ruby 3.2 or newer. If you use SQLite, install version 2.1
+or newer of the `sqlite3` gem.
+
 ## Documentation
 
 Full documentation can be found at [http://jsonapi-resources.com](http://jsonapi-resources.com), including the [v0.10 alpha Guide](http://jsonapi-resources.com/v0.10/guide/) specific to this version. 
