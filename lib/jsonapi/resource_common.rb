@@ -565,17 +565,11 @@ module JSONAPI
       end
 
       def resource_type_for(model)
-        @_model_class_to_resource_type_cache.fetch(model.class) do
+        name, default_type = @_model_class_to_resource_type_cache[model.class] ||= begin
           model_name = model.class.name.underscore
-
-          resource_type = if _model_hints[model_name]
-                            _model_hints[model_name]
-                          else
-                            model_name.rpartition('/').last
-                          end
-
-          @_model_class_to_resource_type_cache[model.class] = resource_type
+          [model_name, model_name.rpartition('/').last]
         end
+        _model_hints[name] || default_type
       end
 
       def polymorphic_type_for(model_name)
