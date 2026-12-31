@@ -46,6 +46,31 @@ gem install jsonapi-resources
 
 **For further usage see the [v0.10 alpha Guide](http://jsonapi-resources.com/v0.10/guide/)**
 
+## Upgrading to 0.11
+
+The default strategy, `JSONAPI::ActiveRelationRetrievalV10`, follows relationships
+from the source. You can still include comments on a post when the comment
+resource has no link back to the post.
+
+To try inverse joins, set the strategy before Rails loads your resources.
+Define the inverse on each related resource. If the name differs from the
+resource type, specify it with `inverse_relationship:`.
+
+```ruby
+JSONAPI.configure do |config|
+  config.default_resource_retrieval_strategy = 'JSONAPI::ActiveRelationRetrieval'
+end
+```
+
+If you used `JSONAPI::BasicResource`, switch to `JSONAPI::SimpleResource`.
+Use `JSONAPI::Resource` in place of `JSONAPI::ActiveRelationResource`.
+Rename `whitelist_all_exceptions` to `allow_all_exceptions` and
+`exception_class_whitelist` to `exception_class_allowlist`.
+
+Use the exact resource type in sparse fieldsets, such as `fields[posts]=title`.
+Set `config.strict_fieldset_types = true` to reject mismatched names like
+`fields[post]`. The default keeps accepting requests from older clients.
+
 ## Development
 
 There is a docker compose setup that can be used for testing your code against the supported versions of ruby and
