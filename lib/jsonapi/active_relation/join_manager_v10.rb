@@ -210,7 +210,7 @@ module JSONAPI
 
       def add_join(path, default_type = :inner, default_polymorphic_join_type = :left)
         if source_relationship
-          if source_relationship.polymorphic?
+          if source_relationship.polymorphic_belongs_to?
             # Polymorphic paths will come it with the resource_type as the first segment (for example `#documents.comments`)
             # We just need to prepend the relationship portion the
             sourced_path = "#{source_relationship.name}#{path}"
@@ -285,7 +285,7 @@ module JSONAPI
             resource_klasses[related_resource_klass] = {relationships: {}}
           end
 
-          join_type = source_relationship.polymorphic? ? :left : :inner
+          join_type = source_relationship.polymorphic_belongs_to? ? :left : :inner
 
           @resource_join_tree[:root][:resource_klasses][resource_klass][:relationships][@source_relationship] = {
               source: true, resource_klasses: resource_klasses, join_type: join_type

@@ -2148,6 +2148,13 @@ class PicturesControllerTest < ActionController::TestCase
     assert_equal 8, json_response['data'].size
   end
 
+  def test_polymorphic_relationship_with_the_key_on_the_related_record
+    assert_cacheable_get :show, params: { id: '2', include: 'fileProperties' }
+    assert_response :success
+    assert_equal ['20002'], json_response.fetch('included').map { |item| item.fetch('id') }
+    assert_equal '20002', json_response.dig('data', 'relationships', 'fileProperties', 'data', 'id')
+  end
+
   def test_pictures_index_with_polymorphic_include_one_level
     assert_cacheable_get :index, params: { include: 'imageable' }
     assert_response :success

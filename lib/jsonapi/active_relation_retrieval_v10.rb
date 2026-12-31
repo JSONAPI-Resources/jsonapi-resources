@@ -206,7 +206,7 @@ module JSONAPI
       #    the ResourceInstances matching the filters, sorting, and pagination rules along with any request
       #    additional_field values
       def find_related_fragments(source_fragment, relationship, options = {})
-        if relationship.polymorphic?
+        if relationship.polymorphic_belongs_to?
           find_related_polymorphic_fragments([source_fragment], relationship, options, false)
         else
           find_related_monomorphic_fragments([source_fragment], relationship, options, false)
@@ -214,7 +214,7 @@ module JSONAPI
       end
 
       def find_included_fragments(source_fragments, relationship, options)
-        if relationship.polymorphic?
+        if relationship.polymorphic_belongs_to?
           find_related_polymorphic_fragments(source_fragments, relationship, options, true)
         else
           find_related_monomorphic_fragments(source_fragments, relationship, options, true)
