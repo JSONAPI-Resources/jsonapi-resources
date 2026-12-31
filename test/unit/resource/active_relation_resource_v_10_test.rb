@@ -60,11 +60,7 @@ module V10
   end
 end
 
-class ActiveRelationResourceTest < ActiveSupport::TestCase
-  def setup
-    # skip("Skipping: Currently test is only valid for ActiveRelationRetrievalV10")
-  end
-
+class ActiveRelationResourceV10Test < ActiveSupport::TestCase
   def test_find_fragments_no_attributes
     filters = {}
     posts_identities = V10::PostResource.find_fragments(filters)
