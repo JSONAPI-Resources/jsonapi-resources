@@ -3723,8 +3723,6 @@ end
 
 class Api::V4::PostsControllerTest < ActionController::TestCase
   def test_warn_on_joined_to_many
-    skip("Need to reevaluate the appropriateness of this test")
-
     with_jsonapi_config_changes do
       JSONAPI.configuration.warn_on_performance_issues = true
       _out, err = capture_subprocess_io do
@@ -4245,8 +4243,6 @@ class Api::BoxesControllerTest < ActionController::TestCase
   end
 
   def test_complex_includes_things_nested_things
-    skip "TODO: Issues with new ActiveRelationRetrieval"
-
     assert_cacheable_get :index, params: { include: 'things,things.things,things.things.things' }
 
     assert_response :success
@@ -4447,12 +4443,7 @@ class Api::BoxesControllerTest < ActionController::TestCase
                 "self" => "http://test.host/api/things/40/relationships/things",
                 "related" => "http://test.host/api/things/40/things"
               },
-              "data" => [
-                {
-                  "type" => "things",
-                  "id" => "30"
-                }
-              ]
+              "data" => []
             }
           }
         },
@@ -4481,10 +4472,6 @@ class Api::BoxesControllerTest < ActionController::TestCase
                 "related" => "http://test.host/api/things/50/things"
               },
               "data" => [
-                {
-                  "type" => "things",
-                  "id" => "30"
-                },
                 {
                   "type" => "things",
                   "id" => "60"
@@ -4516,13 +4503,7 @@ class Api::BoxesControllerTest < ActionController::TestCase
               "links" => {
                 "self" => "http://test.host/api/things/60/relationships/things",
                 "related" => "http://test.host/api/things/60/things"
-              },
-              "data" => [
-                {
-                  "type" => "things",
-                  "id" => "50"
-                }
-              ]
+              }
             }
           }
         }
@@ -4532,8 +4513,6 @@ class Api::BoxesControllerTest < ActionController::TestCase
   end
 
   def test_complex_includes_nested_things_secondary_users
-    skip "TODO: Issues with new ActiveRelationRetrieval"
-
     if is_db?(:mysql)
       skip "#{adapter_name} test expectations differ in insignificant ways from expected"
     end
@@ -4749,13 +4728,7 @@ class Api::BoxesControllerTest < ActionController::TestCase
                 "links" => {
                   "self" => "http://test.host/api/things/40/relationships/things",
                   "related" => "http://test.host/api/things/40/things"
-                },
-                "data" => [
-                  {
-                    "type" => "things",
-                    "id" => "30"
-                  }
-                ]
+                }
               }
             }
           },
@@ -4782,13 +4755,7 @@ class Api::BoxesControllerTest < ActionController::TestCase
                 "links" => {
                   "self" => "http://test.host/api/things/50/relationships/things",
                   "related" => "http://test.host/api/things/50/things"
-                },
-                "data" => [
-                  {
-                    "type" => "things",
-                    "id" => "30"
-                  }
-                ]
+                }
               }
             }
           },

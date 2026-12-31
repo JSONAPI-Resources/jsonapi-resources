@@ -363,6 +363,16 @@ module JSONAPI
         apply_request_settings_to_records(records: records(options), primary_keys: keys, options: options)
       end
 
+      # Forward joins only need the inverse to add linkage to the response.
+      # Guessing both names can make a directed relationship point backwards.
+      def inverse_for_linkage(relationship, related_klass)
+        name = relationship.options.fetch(:inverse_relationship) do
+          type = relationship.parent_resource._type
+          relationship.is_a?(Relationship::ToMany) ? type.to_s.singularize : type
+        end
+        related_klass._relationship(name)
+      end
+
       def find_related_monomorphic_fragments(source_fragments, relationship, options, connect_source_identity)
         filters = options.fetch(:filters, {})
         source_ids = source_fragments.collect {|item| item.identity.id}
@@ -464,7 +474,7 @@ module JSONAPI
           end
 
           if connect_source_identity
-            inverse_relationship = relationship._inverse_relationship
+            inverse_relationship = inverse_for_linkage(relationship, resource_klass)
             fragments[rid].add_related_identity(inverse_relationship.name, source_rid) if inverse_relationship.present?
           end
         end
@@ -596,7 +606,7 @@ module JSONAPI
             related_fragments[rid].add_related_from(source_rid)
 
             if connect_source_identity
-              inverse_relationship = relationship._inverse_relationship
+              inverse_relationship = inverse_for_linkage(relationship, related_klass)
               related_fragments[rid].add_related_identity(inverse_relationship.name, source_rid) if inverse_relationship.present?
             end
 
