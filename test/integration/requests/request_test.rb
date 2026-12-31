@@ -613,7 +613,9 @@ class RequestTest < ActionDispatch::IntegrationTest
   end
 
   def test_put_invalid_json
-    put '/posts/3', params: '{"data": { "type": "posts", "id": "3" "attributes": { "title": "A great new Post" } } }',
+    body = '{"data": { "type": "posts", "id": "3" "attributes": { "title": "A great new Post" } } }'
+    error = assert_raises(JSON::ParserError) { JSON.parse(body) }
+    put '/posts/3', params: body,
         headers: {
             'CONTENT_TYPE' => JSONAPI::MEDIA_TYPE,
             'Accept' => JSONAPI::MEDIA_TYPE
@@ -621,7 +623,7 @@ class RequestTest < ActionDispatch::IntegrationTest
 
     assert_equal 400, status
     assert_equal 'Bad Request', json_response['errors'][0]['title']
-    assert_match 'unexpected token at', json_response['errors'][0]['detail']
+    assert_equal error.message, json_response['errors'][0]['detail']
   end
 
   def test_put_valid_json_but_array
