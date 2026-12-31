@@ -191,40 +191,26 @@ module JSONAPI
         fragments
       end
 
-      # Finds Resource Fragments related to the source resources through the specified relationship
-      #
-      # @param source_rids [Array<ResourceIdentity>] The resources to find related ResourcesIdentities for
-      # @param relationship_name [String | Symbol] The name of the relationship
-      # @option options [Hash] :context The context of the request, set in the controller
-      # @option options [Boolean] :cache Return the resources' cache field
-      #
-      # @return [Hash{ResourceIdentity => {identity: => ResourceIdentity, cache: cache_field, related: {relationship_name: [] }}}]
-      #    the ResourceInstances matching the filters, sorting, and pagination rules along with any request
-      #    additional_field values
-      def find_related_fragments(source_fragment, relationship, options = {})
-        if relationship.polymorphic_belongs_to?
-          find_related_polymorphic_fragments([source_fragment], relationship, options, false)
-        else
-          find_related_monomorphic_fragments([source_fragment], relationship, options, false)
-        end
+      # Earlier callers pass an array of sources and a relationship name.
+      def find_related_fragments(source, relationship, options = {})
+        related_fragments_for(Array(source), relationship, options, false)
       end
 
       def find_included_fragments(source_fragments, relationship, options)
+        related_fragments_for(source_fragments, relationship, options, true)
+      end
+
+      def related_fragments_for(source, relationship, options, connect_source_identity)
+        relationship = _relationship(relationship) unless relationship.is_a?(Relationship)
         if relationship.polymorphic_belongs_to?
-          find_related_polymorphic_fragments(source_fragments, relationship, options, true)
+          find_related_polymorphic_fragments(source, relationship, options, connect_source_identity)
         else
-          find_related_monomorphic_fragments(source_fragments, relationship, options, true)
+          find_related_monomorphic_fragments(source, relationship, options, connect_source_identity)
         end
       end
 
-      # Counts Resources related to the source resource through the specified relationship
-      #
-      # @param source_rid [ResourceIdentity] Source resource identifier
-      # @param relationship_name [String | Symbol] The name of the relationship
-      # @option options [Hash] :context The context of the request, set in the controller
-      #
-      # @return [Integer] the count
       def count_related(source_resource, relationship, options = {})
+        relationship = _relationship(relationship) unless relationship.is_a?(Relationship)
         related_klass = relationship.resource_klass
 
         filters = options.fetch(:filters, {})

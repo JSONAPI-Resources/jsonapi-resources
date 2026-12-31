@@ -61,6 +61,15 @@ module V10
 end
 
 class ActiveRelationResourceV10Test < ActiveSupport::TestCase
+  def test_retrieval_accepts_relationship_names_and_source_arrays
+    post = V10::PostResource.new(Post.find(1), {})
+    included = V10::PostResource.find_included_fragments([post], 'author', {})
+    related = V10::PostResource.find_related_fragments([post], :author)
+    assert_equal [1001], included.keys.map(&:id)
+    assert_equal included.keys, related.keys
+    assert_equal 1, V10::PostResource.count_related(post, 'author')
+  end
+
   def test_find_fragments_no_attributes
     filters = {}
     posts_identities = V10::PostResource.find_fragments(filters)
