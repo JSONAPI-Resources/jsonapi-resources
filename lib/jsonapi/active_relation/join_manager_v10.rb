@@ -15,9 +15,11 @@ module JSONAPI
                      source_relationship: nil,
                      relationships: nil,
                      filters: nil,
-                     sort_criteria: nil)
+                     sort_criteria: nil,
+                     track_join_options: false)
 
         @resource_klass = resource_klass
+        @track_join_options = track_join_options
         @join_details = nil
         @collected_aliases = Set.new
 
@@ -167,15 +169,18 @@ module JSONAPI
             related_resource_klass = join_details[:related_resource_klass]
             join_type = relationship_details[:join_type]
 
-            join_options = {
-              relationship: relationship,
-              relationship_details: relationship_details,
-              related_resource_klass: related_resource_klass,
-            }
+            details = {}
+            if @track_join_options
+              details[:join_options] = {
+                relationship: relationship,
+                relationship_details: relationship_details,
+                related_resource_klass: related_resource_klass
+              }
+            end
 
             if relationship == :root
               unless source_relationship
-                add_join_details('', {alias: resource_klass._table_name, join_type: :root, join_options: join_options})
+                add_join_details('', details.merge!(alias: resource_klass._table_name, join_type: :root))
               end
               next
             end
@@ -189,7 +194,7 @@ module JSONAPI
                 options: options)
             }
 
-            details = {alias: self.class.alias_from_arel_node(join_node), join_type: join_type, join_options: join_options}
+            details.merge!(alias: self.class.alias_from_arel_node(join_node), join_type: join_type)
 
             if relationship == source_relationship
               if relationship.polymorphic? && relationship.belongs_to?
