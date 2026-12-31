@@ -103,8 +103,13 @@ module JSONAPI
       @polymorphic_types
     end
 
+    # Only the side that stores the type can point to different resource classes.
+    def polymorphic_belongs_to?
+      polymorphic? && belongs_to?
+    end
+
     def resource_types
-      @resource_types ||= if polymorphic?
+      @resource_types ||= if polymorphic_belongs_to?
                             polymorphic_types
                           else
                             [resource_klass._type.to_s.pluralize]
@@ -191,7 +196,7 @@ module JSONAPI
         #   @inverse_relationship = options.fetch(:inverse_relationship, parent_resource._type)
         # end
 
-        if options.fetch(:create_implicit_polymorphic_type_relationships, true) == true && polymorphic?
+        if parent_resource && polymorphic_belongs_to? && options.fetch(:create_implicit_polymorphic_type_relationships, true)
           # Setup the implicit relationships for the polymorphic types and exclude linkage data
           setup_implicit_relationships_for_polymorphic_types
         end

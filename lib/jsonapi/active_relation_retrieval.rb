@@ -4,10 +4,6 @@ module JSONAPI
   module ActiveRelationRetrieval
     include ::JSONAPI::RelationRetrieval
 
-    def find_related_ids(relationship, options = {})
-      self.class.find_related_fragments(self, relationship, options).keys.collect { |rid| rid.id }
-    end
-
     module ClassMethods
       # Finds Resources using the `filters`. Pagination and sort options are used when provided
       #
@@ -249,69 +245,49 @@ module JSONAPI
         fragments
       end
 
-      # Finds Resource Fragments related to the source resources through the specified relationship
-      #
-      # @param source_rids [Array<ResourceIdentity>] The resources to find related ResourcesIdentities for
-      # @param relationship_name [String | Symbol] The name of the relationship
-      # @option options [Hash] :context The context of the request, set in the controller
-      # @option options [Boolean] :cache Return the resources' cache field
-      #
-      # @return [Hash{ResourceIdentity => {identity: => ResourceIdentity, cache: cache_field, related: {relationship_name: [] }}}]
-      #    the ResourceInstances matching the filters, sorting, and pagination rules along with any request
-      #    additional_field values
       def find_related_fragments(source_fragment, relationship, options = {})
-        if relationship.polymorphic? # && relationship.foreign_key_on == :self
-          source_resource_klasses = if relationship.foreign_key_on == :self
-                                      relationship.polymorphic_types.collect do |polymorphic_type|
-                                        resource_klass_for(polymorphic_type)
-                                      end
-                                    else
-                                      source.collect { |fragment| fragment.identity.resource_klass }.to_set
-                                    end
-
-          fragments = {}
-          source_resource_klasses.each do |resource_klass|
-            inverse_direct_relationship = _relationship(resource_klass._type.to_s.singularize)
-
-            fragments.merge!(resource_klass.find_related_fragments_from_inverse([source_fragment], inverse_direct_relationship, options, false))
-          end
-          fragments
-        else
-          relationship.resource_klass.find_related_fragments_from_inverse([source_fragment], relationship, options, false)
-        end
+        related_fragments_for([source_fragment], relationship, options, false)
       end
 
       def find_included_fragments(source_fragments, relationship, options)
-        if relationship.polymorphic? # && relationship.foreign_key_on == :self
-          source_resource_klasses = if relationship.foreign_key_on == :self
-                                      relationship.polymorphic_types.collect do |polymorphic_type|
-                                        resource_klass_for(polymorphic_type)
-                                      end
-                                    else
-                                      source_fragments.collect { |fragment| fragment.identity.resource_klass }.to_set
-                                    end
+        related_fragments_for(source_fragments, relationship, options, true)
+      end
 
-          fragments = {}
-          source_resource_klasses.each do |resource_klass|
-            inverse_direct_relationship = _relationship(resource_klass._type.to_s.singularize)
-
-            fragments.merge!(resource_klass.find_related_fragments_from_inverse(source_fragments, inverse_direct_relationship, options, true))
-          end
-          fragments
-        else
-          relationship.resource_klass.find_related_fragments_from_inverse(source_fragments, relationship, options, true)
+      def related_fragments_for(source, relationship, options, connect_source_identity)
+        unless relationship.polymorphic_belongs_to?
+          return relationship.resource_klass.find_related_fragments_from_inverse(source, relationship, options, connect_source_identity)
         end
+
+        relationship.polymorphic_types.each_with_object({}) do |type, fragments|
+          klass = resource_klass_for(type)
+          direct = _relationship(klass._type.to_s.singularize)
+          fragments.merge!(klass.find_related_fragments_from_inverse(source, direct, options, connect_source_identity))
+        end
+      end
+
+      # The inverse stores the parent ID and type. Joining it as a single
+      # model would mix parents that have the same ID in different tables.
+      def records_for_polymorphic_inverse(relationship, parent, ids, options)
+        scope = if relationship.options[:apply_join]
+                  parent.join_relationship(records: records(options), relationship: relationship,
+                                           resource_type: parent._type, join_type: :inner, options: options)
+                else
+                  records(options).merge(records_for_source_to_related(options))
+                end
+
+        scope.where(relationship.foreign_key => ids,
+                    relationship.polymorphic_type => parent._model_class.polymorphic_name)
       end
 
       def find_related_fragments_from_inverse(source, source_relationship, options, connect_source_identity)
         inverse_relationship = source_relationship._inverse_relationship
         return {} if inverse_relationship.blank?
 
-        parent_resource_klass = inverse_relationship.resource_klass
+        polymorphic_inverse = inverse_relationship.polymorphic_belongs_to?
+        parent_resource_klass = polymorphic_inverse ? source_relationship.parent_resource : inverse_relationship.resource_klass
 
         include_directives = options.fetch(:include_directives, {})
 
-        # ToDo: Handle resources vs identities
         source_ids = source.collect {|item| item.identity.id}
 
         filters = options.fetch(:filters, {})
@@ -331,32 +307,45 @@ module JSONAPI
           end
         end
 
+        if polymorphic_inverse
+          scope = records_for_polymorphic_inverse(inverse_relationship, parent_resource_klass, source_ids, options)
+          connect_source_identity ||= linkage_relationships.include?(inverse_relationship)
+          linkage_relationships -= [inverse_relationship]
+        else
+          scope = records(options)
+        end
+
         join_manager = ActiveRelation::JoinManager.new(resource_klass: self,
-                                                       source_relationship: inverse_relationship,
+                                                       source_relationship: polymorphic_inverse ? nil : inverse_relationship,
                                                        relationships: linkage_relationships.collect(&:name),
                                                        sort_criteria: sort_criteria,
                                                        filters: filters)
 
-        paginator = options[:paginator]
-
-        records = apply_request_settings_to_records(records: records(options),
+        records = apply_request_settings_to_records(records: scope,
                                                     sort_criteria: sort_criteria,
-                                                    source_ids: source_ids,
-                                                    paginator: paginator,
+                                                    source_ids: polymorphic_inverse ? nil : source_ids,
+                                                    paginator: options[:paginator],
                                                     filters: filters,
                                                     join_manager: join_manager,
                                                     options: options)
+
+        if polymorphic_inverse
+          parent_table_alias = _table_name
+          parent_key = inverse_relationship.foreign_key
+        else
+          parent_table_alias = join_manager.join_details_by_relationship(inverse_relationship)[:alias]
+          parent_key = parent_resource_klass._primary_key
+        end
 
         fragments = {}
 
         if options[:cache]
           # This alias is going to be resolve down to the model's table name and will not actually be an alias
           resource_table_alias = self._table_name
-          parent_table_alias = join_manager.join_details_by_relationship(inverse_relationship)[:alias]
 
           pluck_fields = [
             sql_field_with_alias(resource_table_alias, self._primary_key),
-            sql_field_with_alias(parent_table_alias, parent_resource_klass._primary_key)
+            sql_field_with_alias(parent_table_alias, parent_key)
           ]
 
           cache_field = attribute_to_model_field(:_cache_field)
@@ -452,8 +441,7 @@ module JSONAPI
             end
           end
 
-          parent_table_alias = join_manager.join_details_by_relationship(inverse_relationship)[:alias]
-          source_field = sql_field_with_fixed_alias(parent_table_alias, parent_resource_klass._primary_key, "jr_source_id")
+          source_field = sql_field_with_fixed_alias(parent_table_alias, parent_key, "jr_source_id")
 
           records = records.select(concat_table_field(_table_name, Arel.star), source_field)
 
@@ -506,9 +494,16 @@ module JSONAPI
         inverse_relationship = source_relationship._inverse_relationship
         return -1 if inverse_relationship.blank?
 
-        related_klass = inverse_relationship.resource_klass
-
         filters = options.fetch(:filters, {})
+        if inverse_relationship.polymorphic_belongs_to?
+          scope = records_for_polymorphic_inverse(inverse_relationship, source_relationship.parent_resource, source_resource.id, options)
+          join_manager = ActiveRelation::JoinManager.new(resource_klass: self, filters: filters)
+          records = apply_request_settings_to_records(records: scope, join_manager: join_manager,
+                                                      filters: filters, options: options)
+          return count_records(records)
+        end
+
+        related_klass = inverse_relationship.resource_klass
 
         # Joins in this case are related to the related_klass
         join_manager = ActiveRelation::JoinManager.new(resource_klass: self,

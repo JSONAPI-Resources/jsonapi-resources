@@ -1764,7 +1764,7 @@ class PictureResource < JSONAPI::Resource
   # has_one :document, exclude_linkage_data: true, polymorphic_type_relationship_for: :imageable
   # has_one :product, exclude_linkage_data: true, polymorphic_type_relationship_for: :imageable
 
-  has_one :file_properties, :foreign_key_on => :related
+  has_one :file_properties, inverse_relationship: :fileable, foreign_key_on: :related, polymorphic: true
 
   filter 'imageable.name', perform_joins: true, apply: -> (records, value, options) {
     join_manager = options.dig(:_relation_helper_options, :join_manager)

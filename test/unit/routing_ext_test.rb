@@ -20,15 +20,24 @@ require 'jsonapi-resources'
 class ExampleResource < JSONAPI::Resource
 end
 
+class ProfileResource < JSONAPI::Resource
+  singleton
+end
+
 class RoutingExtTest < Minitest::Test
   def test_jsonapi_resources_draws_routes
     route_set = ActionDispatch::Routing::RouteSet.new
-    route_set.draw do
-      jsonapi_resources :examples
+    _, warnings = capture_io do
+      route_set.draw do
+        jsonapi_resources :examples, only: [:index, :show]
+        jsonapi_resource :profile, only: [:show]
+      end
     end
+    refute_match(/resources? received a hash argument/, warnings)
 
     paths = route_set.routes.map { |r| r.path.spec.to_s }
     assert_includes paths, '/examples(.:format)'
     assert_includes paths, '/examples/:id(.:format)'
+    assert_includes paths, '/profile(.:format)'
   end
 end

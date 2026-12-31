@@ -35,7 +35,7 @@ module JSONAPI
     end
 
     def eql?(other)
-      hash == other.hash
+      other.is_a?(ResourceIdentity) && resource_klass == other.resource_klass && id == other.id
     end
 
     def hash

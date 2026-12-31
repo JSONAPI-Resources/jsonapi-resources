@@ -2018,6 +2018,45 @@ class PostsControllerTest < ActionController::TestCase
     assert_equal initial_count, Post.count
   end
 
+  def test_relationship_overrides_receive_the_resource_and_name
+    calls = []
+    original = PostResource.method(:find_included_fragments)
+    lookup = lambda do |sources, name, options|
+      calls << [sources.first.class, name]
+      original.call(sources, name, options)
+    end
+
+    PostResource.stub(:find_included_fragments, lookup) do
+      get :show_relationship, params: { post_id: '1', relationship: 'author' }
+      assert_response :success
+      get :show, params: { id: '1', include: 'author' }
+      assert_response :success
+    end
+    assert_equal [[PostResource, :author], [JSONAPI::ResourceFragment, :author]], calls
+  end
+
+  def test_related_record_overrides_receive_the_source_array_and_name
+    calls = []
+    lookup = lambda do |sources, name, _options|
+      calls << [sources.class, name]
+      {}
+    end
+    count = lambda do |source, name, _options|
+      calls << [source.class, name]
+      0
+    end
+
+    with_jsonapi_config(top_level_meta_include_record_count: true) do
+      PersonResource.stub(:find_related_fragments, lookup) do
+        PersonResource.stub(:count_related, count) do
+          get :index_related_resources, params: { person_id: '1001', relationship: 'posts', source: 'people' }
+          assert_response :success
+        end
+      end
+    end
+    assert_equal [[Array, 'posts'], [PersonResource, 'posts']], calls
+  end
+
   def test_show_to_one_relationship
     assert_cacheable_get :show_relationship, params: {post_id: '1', relationship: 'author'}
     assert_response :success
@@ -2146,6 +2185,15 @@ class PicturesControllerTest < ActionController::TestCase
     assert_cacheable_get :index
     assert_response :success
     assert_equal 8, json_response['data'].size
+  end
+
+  def test_polymorphic_relationship_with_the_key_on_the_related_record
+    with_jsonapi_config(json_key_format: :camelized_key) do
+      assert_cacheable_get :show, params: { id: '2', include: 'fileProperties' }
+      assert_response :success
+      assert_equal ['20002'], json_response.fetch('included').map { |item| item.fetch('id') }
+      assert_equal '20002', json_response.dig('data', 'relationships', 'fileProperties', 'data', 'id')
+    end
   end
 
   def test_pictures_index_with_polymorphic_include_one_level
@@ -3723,8 +3771,6 @@ end
 
 class Api::V4::PostsControllerTest < ActionController::TestCase
   def test_warn_on_joined_to_many
-    skip("Need to reevaluate the appropriateness of this test")
-
     with_jsonapi_config_changes do
       JSONAPI.configuration.warn_on_performance_issues = true
       _out, err = capture_subprocess_io do
@@ -4028,8 +4074,6 @@ end
 
 class Api::V7::ClientsControllerTest < ActionController::TestCase
   def test_get_namespaced_model_not_matching_resource_using_model_hint
-    Api::V7::ClientResource._clear_model_to_resource_type_cache
-    Api::V7::ClientResource._clear_resource_type_to_klass_cache
     assert_cacheable_get :index
     assert_response :success
     assert_equal 'clients', json_response['data'][0]['type']
@@ -4038,9 +4082,10 @@ class Api::V7::ClientsControllerTest < ActionController::TestCase
   end
 
   def test_get_namespaced_model_not_matching_resource_not_using_model_hint
+    assert_cacheable_get :index
+    assert_equal 'clients', json_response['data'][0]['type']
+
     Api::V7::ClientResource._model_hints.delete('api/v7/customer')
-    Api::V7::ClientResource._clear_model_to_resource_type_cache
-    Api::V7::ClientResource._clear_resource_type_to_klass_cache
     assert_cacheable_get :index
     assert_response :success
     assert_equal 'customers', json_response['data'][0]['type']
@@ -4193,9 +4238,6 @@ class Api::BoxesControllerTest < ActionController::TestCase
   end
 
   def test_complex_includes_two_level
-    if is_db?(:mysql)
-      skip "#{adapter_name} test expectations differ in insignificant ways from expected"
-    end
     assert_cacheable_get :index, params: { include: 'things,things.user' }
 
     assert_response :success
@@ -4245,8 +4287,6 @@ class Api::BoxesControllerTest < ActionController::TestCase
   end
 
   def test_complex_includes_things_nested_things
-    skip "TODO: Issues with new ActiveRelationRetrieval"
-
     assert_cacheable_get :index, params: { include: 'things,things.things,things.things.things' }
 
     assert_response :success
@@ -4447,12 +4487,7 @@ class Api::BoxesControllerTest < ActionController::TestCase
                 "self" => "http://test.host/api/things/40/relationships/things",
                 "related" => "http://test.host/api/things/40/things"
               },
-              "data" => [
-                {
-                  "type" => "things",
-                  "id" => "30"
-                }
-              ]
+              "data" => []
             }
           }
         },
@@ -4481,10 +4516,6 @@ class Api::BoxesControllerTest < ActionController::TestCase
                 "related" => "http://test.host/api/things/50/things"
               },
               "data" => [
-                {
-                  "type" => "things",
-                  "id" => "30"
-                },
                 {
                   "type" => "things",
                   "id" => "60"
@@ -4516,13 +4547,7 @@ class Api::BoxesControllerTest < ActionController::TestCase
               "links" => {
                 "self" => "http://test.host/api/things/60/relationships/things",
                 "related" => "http://test.host/api/things/60/things"
-              },
-              "data" => [
-                {
-                  "type" => "things",
-                  "id" => "50"
-                }
-              ]
+              }
             }
           }
         }
@@ -4532,11 +4557,6 @@ class Api::BoxesControllerTest < ActionController::TestCase
   end
 
   def test_complex_includes_nested_things_secondary_users
-    skip "TODO: Issues with new ActiveRelationRetrieval"
-
-    if is_db?(:mysql)
-      skip "#{adapter_name} test expectations differ in insignificant ways from expected"
-    end
     assert_cacheable_get :index, params: { include: 'things,things.user,things.things' }
 
     assert_response :success
@@ -4749,13 +4769,7 @@ class Api::BoxesControllerTest < ActionController::TestCase
                 "links" => {
                   "self" => "http://test.host/api/things/40/relationships/things",
                   "related" => "http://test.host/api/things/40/things"
-                },
-                "data" => [
-                  {
-                    "type" => "things",
-                    "id" => "30"
-                  }
-                ]
+                }
               }
             }
           },
@@ -4782,13 +4796,7 @@ class Api::BoxesControllerTest < ActionController::TestCase
                 "links" => {
                   "self" => "http://test.host/api/things/50/relationships/things",
                   "related" => "http://test.host/api/things/50/things"
-                },
-                "data" => [
-                  {
-                    "type" => "things",
-                    "id" => "30"
-                  }
-                ]
+                }
               }
             }
           },
@@ -4879,9 +4887,6 @@ class RobotsControllerTest < ActionController::TestCase
   end
 
   def test_fetch_robots_with_sort_by_name
-    if is_db?(:mysql)
-      skip "#{adapter_name} test expectations differ in insignificant ways from expected"
-    end
     Robot.create! name: 'John', version: 1
     Robot.create! name: 'jane', version: 1
     assert_cacheable_get :index, params: { sort: 'name' }

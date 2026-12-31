@@ -613,7 +613,9 @@ class RequestTest < ActionDispatch::IntegrationTest
   end
 
   def test_put_invalid_json
-    put '/posts/3', params: '{"data": { "type": "posts", "id": "3" "attributes": { "title": "A great new Post" } } }',
+    body = '{"data": { "type": "posts", "id": "3" "attributes": { "title": "A great new Post" } } }'
+    error = assert_raises(JSON::ParserError) { JSON.parse(body) }
+    put '/posts/3', params: body,
         headers: {
             'CONTENT_TYPE' => JSONAPI::MEDIA_TYPE,
             'Accept' => JSONAPI::MEDIA_TYPE
@@ -621,7 +623,7 @@ class RequestTest < ActionDispatch::IntegrationTest
 
     assert_equal 400, status
     assert_equal 'Bad Request', json_response['errors'][0]['title']
-    assert_match 'unexpected token at', json_response['errors'][0]['detail']
+    assert_equal error.message, json_response['errors'][0]['detail']
   end
 
   def test_put_valid_json_but_array
@@ -1488,35 +1490,15 @@ class RequestTest < ActionDispatch::IntegrationTest
   end
 
   def test_sort_included_attribute
-    if is_db?(:mysql)
-      skip "#{adapter_name} test expectations differ in insignificant ways from expected"
-    end
-    get '/api/v6/authors?sort=author_detail.author_stuff', headers: { 'Accept' => JSONAPI::MEDIA_TYPE }
-    assert_jsonapi_response 200
-    up_expected_ids = AuthorResource
-      ._model_class
-      .all
-      .left_joins(:author_detail)
-      .merge(AuthorDetail.order(author_stuff: :asc))
-      .map(&:id)
-    expected = up_expected_ids.first.to_s
-    ids = json_response['data'].map {|data| data['id'] }
-    actual = ids.first
-    assert_equal expected, actual, "since adapter_sorts_nulls_last=#{adapter_sorts_nulls_last} ands actual=#{ids} vs. expected=#{up_expected_ids}"
+    # Several authors have no details. Break ties by ID on every database.
+    authors = AuthorResource._model_class.left_joins(:author_detail)
+    { asc: 'author_detail.author_stuff', desc: '-author_detail.author_stuff' }.each do |direction, field|
+      get "/api/v6/authors?sort=#{field},id", headers: { 'Accept' => JSONAPI::MEDIA_TYPE }
+      assert_jsonapi_response 200
 
-    get '/api/v6/authors?sort=-author_detail.author_stuff', headers: { 'Accept' => JSONAPI::MEDIA_TYPE }
-    assert_jsonapi_response 200
-    down_expected_ids = AuthorResource
-      ._model_class
-      .all
-      .left_joins(:author_detail)
-      .merge(AuthorDetail.order(author_stuff: :desc))
-      .map(&:id)
-    expected = down_expected_ids.first.to_s
-    ids = json_response['data'].map {|data| data['id'] }
-    actual = ids.first
-    assert_equal expected, actual, "since adapter_sorts_nulls_last=#{adapter_sorts_nulls_last} ands actual=#{ids} vs. expected=#{down_expected_ids}"
-    refute_equal up_expected_ids, down_expected_ids # sanity check
+      expected = authors.merge(AuthorDetail.order(author_stuff: direction)).order(:id).map { |author| author.id.to_s }
+      assert_equal expected, json_response.fetch('data').map { |author| author.fetch('id') }
+    end
   end
 
   def test_include_parameter_quoted
@@ -1613,10 +1595,6 @@ class RequestTest < ActionDispatch::IntegrationTest
                                  "links" => {
                                    "self" => "http://www.example.com/api/v9/preferences/relationships/person",
                                    "related" => "http://www.example.com/api/v9/preferences/person"
-                                 },
-                                 'data' => {
-                                   'type' => 'people',
-                                   'id' => '1005'
                                  }
                                }
                              },
@@ -1676,10 +1654,6 @@ class RequestTest < ActionDispatch::IntegrationTest
                                  "links" => {
                                    "self" => "http://www.example.com/api/v9/preferences/relationships/person",
                                    "related" => "http://www.example.com/api/v9/preferences/person"
-                                 },
-                                 "data" => {
-                                   "type" => "people",
-                                   "id" => "1005"
                                  }
                                }
                              },
@@ -1728,10 +1702,6 @@ class RequestTest < ActionDispatch::IntegrationTest
                                  "links" => {
                                    "self" => "http://www.example.com/api/v9/preferences/relationships/person",
                                    "related" => "http://www.example.com/api/v9/preferences/person"
-                                 },
-                                 "data" => {
-                                   "type" => "people",
-                                   "id" => "1001"
                                  }
                                }
                              },

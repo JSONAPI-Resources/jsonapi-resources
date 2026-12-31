@@ -20,6 +20,11 @@ end
 
 class HasOneRelationshipTest < ActiveSupport::TestCase
 
+  def test_polymorphic_type_without_a_parent_resource
+    relationship = JSONAPI::Relationship::ToOne.new(:imageable, polymorphic: true)
+    assert_equal 'imageable_type', relationship.polymorphic_type
+  end
+
   def test_polymorphic_type
     relationship = JSONAPI::Relationship::ToOne.new("imageable",
       polymorphic: true,

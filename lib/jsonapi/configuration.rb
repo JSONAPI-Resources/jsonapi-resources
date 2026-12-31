@@ -20,6 +20,7 @@ module JSONAPI
                 :default_allow_include_to_many,
                 :allow_sort,
                 :allow_filter,
+                :strict_fieldset_types,
                 :default_paginator,
                 :default_page_size,
                 :maximum_page_size,
@@ -64,6 +65,7 @@ module JSONAPI
       self.default_allow_include_to_many = true
       self.allow_sort = true
       self.allow_filter = true
+      self.strict_fieldset_types = false
 
       self.raise_if_parameters_not_allowed = true
 
@@ -175,10 +177,10 @@ module JSONAPI
 
       # Global configuration for resource retrieval strategy used by the Resource class.
       # Selecting a default_resource_retrieval_strategy will affect all resources that derive from
-      # Resource. The default value is 'JSONAPI::ActiveRelationRetrieval'.
+      # Resource. Use forward joins by default so one-way relationships still work.
       #
       # To use multiple retrieval strategies in an app set this to :none and set a custom retrieval strategy
-      # per resource (or base resource) using the class method `load_resource_retrieval_strategy`.
+      # per resource (or base resource) using the class method `resource_retrieval_strategy`.
       #
       # Available strategies:
       # 'JSONAPI::ActiveRelationRetrieval'
@@ -186,7 +188,7 @@ module JSONAPI
       # 'JSONAPI::ActiveRelationRetrievalV10'
       # :none
       # :self
-      self.default_resource_retrieval_strategy = 'JSONAPI::ActiveRelationRetrieval'
+      self.default_resource_retrieval_strategy = 'JSONAPI::ActiveRelationRetrievalV10'
 
       # For 'JSONAPI::ActiveRelationRetrievalV10': use a related resource's `records` when performing joins.
       # This setting allows included resources to account for permission scopes. It can be overridden explicitly per
@@ -294,6 +296,7 @@ module JSONAPI
     end
 
     attr_writer :allow_sort, :allow_filter, :default_allow_include_to_one, :default_allow_include_to_many
+    attr_writer :strict_fieldset_types
 
     attr_writer :default_paginator
 

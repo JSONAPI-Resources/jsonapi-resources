@@ -28,6 +28,14 @@ module JSONAPI
       @related_from = JSONAPI.configuration.related_identities_set.new
     end
 
+    def attributes
+      @attributes ||= {}
+    end
+
+    def add_attribute(name, value)
+      attributes[name] = value
+    end
+
     def initialize_related(relationship_name)
       @related[relationship_name.to_sym] ||= Set.new
     end

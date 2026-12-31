@@ -309,7 +309,7 @@ module JSONAPI
         if type_resource.nil?
           fail JSONAPI::Exceptions::InvalidResource.new(type, error_object_overrides)
         else
-          verify_type(type, type_resource)
+          verify_type(type, type_resource) if JSONAPI.configuration.strict_fieldset_types
           unless values.nil?
             valid_fields = type_resource.fields.collect { |key| format_key(key) }
             values.each do |field|
