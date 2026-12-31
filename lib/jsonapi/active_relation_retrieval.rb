@@ -268,8 +268,14 @@ module JSONAPI
       # The inverse stores the parent ID and type. Joining it as a single
       # model would mix parents that have the same ID in different tables.
       def records_for_polymorphic_inverse(relationship, parent, ids, options)
-        records(options).where(relationship.foreign_key => ids,
-                               relationship.polymorphic_type => parent._model_class.polymorphic_name)
+        scope = records(options)
+        if relationship.options[:apply_join]
+          scope = parent.join_relationship(records: scope, relationship: relationship,
+                                           resource_type: parent._type, join_type: :inner, options: options)
+        end
+
+        scope.where(relationship.foreign_key => ids,
+                    relationship.polymorphic_type => parent._model_class.polymorphic_name)
       end
 
       def find_related_fragments_from_inverse(source, source_relationship, options, connect_source_identity)

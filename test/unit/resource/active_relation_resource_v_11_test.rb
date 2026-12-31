@@ -40,6 +40,20 @@ module V11
     has_one :fileable, polymorphic: true, polymorphic_types: [:pictures, :documents]
   end
 
+  module Scoped
+    class DocumentResource < V11::BaseResource
+      has_many :pictures, inverse_relationship: :imageable
+    end
+
+    class PictureResource < V11::BaseResource
+      has_one :imageable, polymorphic: true, polymorphic_types: [:documents, :products],
+              apply_join: -> (records, _relationship, resource_type, _join_type, options) {
+                records.joins(resource_type.to_s.singularize.to_sym)
+                       .where(resource_type => { author_id: options.fetch(:context).fetch(:author_id) })
+              }
+    end
+  end
+
   class ImageableResource < V11::BaseResource
     polymorphic
     has_one :picture
@@ -190,6 +204,31 @@ class ActiveRelationResourceV11Test < ActiveSupport::TestCase
       fragments = V11::PictureResource.find_included_fragments([picture.fragment], relationship, cache: cache)
       assert_equal [20002], fragments.keys.map(&:id)
       assert_includes fragments.values.first.related_from, picture.identity
+    end
+  end
+
+  def test_polymorphic_inverse_applies_custom_join_to_ids_and_counts
+    document = V11::Scoped::DocumentResource.new(Document.find(1), {})
+    relationship = document.class._relationship(:pictures)
+    owner = { author_id: 1002 }
+    other = { author_id: 1001 }
+
+    assert_equal [2], document.find_related_ids(relationship, context: owner)
+    assert_empty document.find_related_ids(relationship, context: other)
+    assert_equal 1, document.class.count_related(document, relationship, context: owner)
+    assert_equal 0, document.class.count_related(document, relationship, context: other)
+  end
+
+  def test_polymorphic_inverse_applies_custom_join_to_includes
+    klass = V11::Scoped::DocumentResource
+    documents = [1, 201].map { |id| klass.new(Document.find(id), {}) }
+    relationship = klass._relationship(:pictures)
+
+    [true, false].each do |cache|
+      fragments = klass.find_included_fragments(documents.map(&:fragment), relationship,
+                                                cache: cache, context: { author_id: 1001 })
+      assert_equal [48], fragments.keys.map(&:id)
+      assert_equal [documents.last.identity], fragments.values.first.related_from.to_a
     end
   end
 
