@@ -1490,35 +1490,15 @@ class RequestTest < ActionDispatch::IntegrationTest
   end
 
   def test_sort_included_attribute
-    if is_db?(:mysql)
-      skip "#{adapter_name} test expectations differ in insignificant ways from expected"
-    end
-    get '/api/v6/authors?sort=author_detail.author_stuff', headers: { 'Accept' => JSONAPI::MEDIA_TYPE }
-    assert_jsonapi_response 200
-    up_expected_ids = AuthorResource
-      ._model_class
-      .all
-      .left_joins(:author_detail)
-      .merge(AuthorDetail.order(author_stuff: :asc))
-      .map(&:id)
-    expected = up_expected_ids.first.to_s
-    ids = json_response['data'].map {|data| data['id'] }
-    actual = ids.first
-    assert_equal expected, actual, "since adapter_sorts_nulls_last=#{adapter_sorts_nulls_last} ands actual=#{ids} vs. expected=#{up_expected_ids}"
+    # Several authors have no details. Break ties by ID on every database.
+    authors = AuthorResource._model_class.left_joins(:author_detail)
+    { asc: 'author_detail.author_stuff', desc: '-author_detail.author_stuff' }.each do |direction, field|
+      get "/api/v6/authors?sort=#{field},id", headers: { 'Accept' => JSONAPI::MEDIA_TYPE }
+      assert_jsonapi_response 200
 
-    get '/api/v6/authors?sort=-author_detail.author_stuff', headers: { 'Accept' => JSONAPI::MEDIA_TYPE }
-    assert_jsonapi_response 200
-    down_expected_ids = AuthorResource
-      ._model_class
-      .all
-      .left_joins(:author_detail)
-      .merge(AuthorDetail.order(author_stuff: :desc))
-      .map(&:id)
-    expected = down_expected_ids.first.to_s
-    ids = json_response['data'].map {|data| data['id'] }
-    actual = ids.first
-    assert_equal expected, actual, "since adapter_sorts_nulls_last=#{adapter_sorts_nulls_last} ands actual=#{ids} vs. expected=#{down_expected_ids}"
-    refute_equal up_expected_ids, down_expected_ids # sanity check
+      expected = authors.merge(AuthorDetail.order(author_stuff: direction)).order(:id).map { |author| author.id.to_s }
+      assert_equal expected, json_response.fetch('data').map { |author| author.fetch('id') }
+    end
   end
 
   def test_include_parameter_quoted
