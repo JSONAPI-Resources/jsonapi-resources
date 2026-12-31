@@ -40,6 +40,11 @@ module V11
     has_one :tag
     filter 'tag.name'
     has_one :fileable, polymorphic: true, polymorphic_types: [:pictures, :documents]
+
+    def self.records_for_source_to_related(options = {})
+      hidden_ids = options.dig(:context, :hidden_ids)
+      hidden_ids ? super.where.not(id: hidden_ids) : super
+    end
   end
 
   module Scoped
@@ -207,6 +212,16 @@ class ActiveRelationResourceV11Test < ActiveSupport::TestCase
       assert_equal [20002], fragments.keys.map(&:id)
       assert_includes fragments.values.first.related_from, picture.identity
     end
+  end
+
+  def test_polymorphic_inverse_respects_the_relationship_scope_without_a_custom_join
+    picture = V11::PictureResource.new(Picture.find(2), {})
+    relationship = picture.class._relationship(:file_properties)
+    context = { hidden_ids: [20002] }
+
+    assert_empty picture.find_related_ids(relationship, context: context)
+    assert_equal 0, picture.class.count_related(picture, relationship, context: context)
+    assert_empty picture.class.find_included_fragments([picture.fragment], relationship, context: context)
   end
 
   def test_polymorphic_inverse_counts_use_the_same_relationship_filters_as_ids
