@@ -20,6 +20,7 @@ module JSONAPI
                 :default_allow_include_to_many,
                 :allow_sort,
                 :allow_filter,
+                :strict_fieldset_types,
                 :default_paginator,
                 :default_page_size,
                 :maximum_page_size,
@@ -64,6 +65,7 @@ module JSONAPI
       self.default_allow_include_to_many = true
       self.allow_sort = true
       self.allow_filter = true
+      self.strict_fieldset_types = false
 
       self.raise_if_parameters_not_allowed = true
 
@@ -294,6 +296,7 @@ module JSONAPI
     end
 
     attr_writer :allow_sort, :allow_filter, :default_allow_include_to_one, :default_allow_include_to_many
+    attr_writer :strict_fieldset_types
 
     attr_writer :default_paginator
 
