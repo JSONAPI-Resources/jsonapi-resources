@@ -46,7 +46,7 @@ module ActionDispatch
             options[:except] << :destroy unless options[:except].include?(:destroy) || options[:except].include?('destroy')
           end
 
-          resource @resource_type, options do
+          resource @resource_type, **options do
             # :nocov:
             if @scope.respond_to? :[]=
               # Rails 4
@@ -121,7 +121,7 @@ module ActionDispatch
             options[:except] << :destroy unless options[:except].include?(:destroy) || options[:except].include?('destroy')
           end
 
-          resources @resource_type, options do
+          resources @resource_type, **options do
             # :nocov:
             if @scope.respond_to? :[]=
               # Rails 4
@@ -224,7 +224,7 @@ module ActionDispatch
           options = relationship.extract_options!.dup
 
           relationship_name = relationship.first
-          relationship = source._relationships[relationship_name]
+          relationship = source._relationship(relationship_name)
 
           relationship._routed = true
 
@@ -248,7 +248,7 @@ module ActionDispatch
           options = relationship.extract_options!.dup
 
           relationship_name = relationship.first
-          relationship = source._relationships[relationship_name]
+          relationship = source._relationship(relationship_name)
 
           relationship._routed = true
 

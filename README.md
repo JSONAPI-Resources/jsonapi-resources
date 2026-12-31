@@ -11,6 +11,9 @@ of your resources, including their attributes and relationships, to make your se
 JR is designed to work with Rails 5.1+, and provides custom routes, controllers, and serializers. JR's resources may be
 backed by ActiveRecord models or by custom objects.
 
+For Rails 8.1, use Ruby 3.2 or newer. If you use SQLite, install version 2.1
+or newer of the `sqlite3` gem.
+
 ## Documentation
 
 Full documentation can be found at [http://jsonapi-resources.com](http://jsonapi-resources.com), including the [v0.10 alpha Guide](http://jsonapi-resources.com/v0.10/guide/) specific to this version. 
@@ -46,6 +49,68 @@ gem install jsonapi-resources
 
 **For further usage see the [v0.10 alpha Guide](http://jsonapi-resources.com/v0.10/guide/)**
 
+## Upgrading to 0.11
+
+The default strategy, `JSONAPI::ActiveRelationRetrievalV10`, follows relationships
+from the source. You can still include comments on a post when the comment
+resource has no link back to the post.
+
+To try inverse joins, set the strategy before Rails loads your resources.
+Define the inverse on each related resource. If the name differs from the
+resource type, specify it with `inverse_relationship:`.
+
+```ruby
+JSONAPI.configure do |config|
+  config.default_resource_retrieval_strategy = 'JSONAPI::ActiveRelationRetrieval'
+end
+```
+
+If you used `JSONAPI::BasicResource`, switch to `JSONAPI::SimpleResource`.
+Use `JSONAPI::Resource` in place of `JSONAPI::ActiveRelationResource`.
+Rename `whitelist_all_exceptions` to `allow_all_exceptions` and
+`exception_class_whitelist` to `exception_class_allowlist`.
+
+Use the exact resource type in sparse fieldsets, such as `fields[posts]=title`.
+Set `config.strict_fieldset_types = true` to reject mismatched names like
+`fields[post]`. The default keeps accepting requests from older clients.
+
+## Development
+
+There is a docker compose setup that can be used for testing your code against the supported versions of ruby and
+against PostgreSQL, MYSQL, and SQLite databases.
+
+First build the docker image:
+```bash
+docker compose build
+```
+Be sure to rebuild after making code changes. It should be fast after the initial build.
+
+### Running the tests
+
+The default command will run everything (it may take a while):
+```bash
+docker compose run tests
+```
+
+To test just one database against the latest ruby:
+```bash
+docker compose run tests ./test_mysql
+docker compose run tests ./test_postgresql
+docker compose run tests ./test_sqlite
+```
+
+To test a version of ruby against all databases:
+```bash
+docker compose run tests ./test_ruby 2.7.7
+```
+
+The tests by default run against the latest rails version. To override that you can set the RAILS_VERSION environment
+variable:
+
+```bash
+docker compose run -e RAILS_VERSION=6.1.1 tests ./test_postgresql
+```
+
 ## Contributing
 
 1. Submit an issue describing any new features you wish it add or the bug you intend to fix
@@ -73,4 +138,4 @@ and **paste the content into the issue description or attach as a file**:
 
 ## License
 
-Copyright 2014-2021 Cerebris Corporation. MIT License (see LICENSE for details).
+Copyright 2014-2023 Cerebris Corporation. MIT License (see LICENSE for details).
