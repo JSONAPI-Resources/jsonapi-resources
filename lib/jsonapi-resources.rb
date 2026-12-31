@@ -1,6 +1,5 @@
 # frozen_string_literal: true
 
-require 'jsonapi/resources/railtie'
 require 'jsonapi/utils/polymorphic_types_lookup'
 require 'jsonapi/naive_cache'
 require 'jsonapi/compiled_json'
@@ -28,6 +27,7 @@ require 'jsonapi/paginator'
 require 'jsonapi/formatter'
 require 'jsonapi/routing_ext'
 require 'jsonapi/mime_types'
+require 'jsonapi/resources/railtie'
 require 'jsonapi/resource_serializer'
 require 'jsonapi/exceptions'
 require 'jsonapi/error'

@@ -25,6 +25,8 @@ ENV['DATABASE_URL'] ||= "sqlite3:test_db"
 
 require 'active_record/railtie'
 require 'minitest/mock'
+# Rails may load the integration test hooks before the gem.
+require 'action_dispatch/testing/integration'
 require 'jsonapi-resources'
 require 'pry'
 
